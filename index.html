@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SIMULASI BONGKAR MUAT KAPAL TANKER</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <!-- TOPBAR WEB: TEMA PUTIH - ORANYE + LOGO KAMPUS ITB RIAU PESISIR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap" title="Institut Teknologi dan Bisnis Riau Pesisir">
+        <img id="campusLogoImg" src="logo-kampus.png" alt="Logo ITB Riau Pesisir" />
+      </div>
+      <div class="brand-text">
+        <span class="brand-sub">DIGITAL TWIN TERMINAL CURAH CAIR (CPO) &bull; MODEL CAD DXF</span>
+        <h1>SIMULASI BONGKAR MUAT KAPAL TANKER</h1>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="shipCycleBadge" class="cycle-pill">Fase: Bongkar Muat (MLA)</span>
+      <button id="btnMusic" class="btn btn-music" title="Putar/Hentikan Musik Latar">
+        &#9835; Musik: OFF
+      </button>
+      <button id="btnExportPdf" class="btn btn-pdf" title="Unduh Laporan Ringkasan PDF (Margin 3 cm)">
+        &#128196; Export PDF
+      </button>
+      <button id="btnToggleSim" class="btn btn-primary">Jeda</button>
+      <button id="btnResetSim" class="btn btn-outline">Reset</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE: SIDE-BY-SIDE DI LAPTOP/DESKTOP & LANDSCAPE -->
+  <main class="workspace">
+    <!-- KOLOM KIRI: VIEWPORT 3D -->
+    <section class="viewport-card">
+      <div class="viewport-toolbar">
+        <div class="cam-group">
+          <button class="cam-btn active" data-cam="overview">Overview DXF</button>
+          <button class="cam-btn" data-cam="top">Tampak Atas</button>
+          <button class="cam-btn" data-cam="jetty">Jetty &amp; Tanker</button>
+          <button class="cam-btn" data-cam="tanks">6 Tangki Timbun</button>
+          <button class="cam-btn" data-cam="pump">Stasiun Pompa</button>
+        </div>
+        <div class="toolbar-right">
+          <div class="speed-group" title="Kecepatan Waktu Simulasi (Jam Simulasi per Detik Nyata)">
+            <button type="button" class="spd-btn" data-speed="1">1x</button>
+            <button type="button" class="spd-btn active" data-speed="3">3x</button>
+            <button type="button" class="spd-btn" data-speed="10">10x</button>
+            <button type="button" class="spd-btn" data-speed="25">25x</button>
+          </div>
+          <div class="sim-clock">
+            Waktu: <strong id="simHoursDisplay">0.0 jam</strong>
+          </div>
+        </div>
+      </div>
+
+      <div id="canvasContainer">
+        <!-- LEGEND DI DALAM CANVAS -->
+        <div class="scene-legend">
+          <span><i class="dot dot-yellow"></i> Aliran CPO</span>
+          <span><i class="dot dot-green"></i> Aman</span>
+          <span><i class="dot dot-amber"></i> Waspada</span>
+          <span><i class="dot dot-red"></i> Bottleneck</span>
+        </div>
+      </div>
+
+      <!-- BANNER STATUS SISTEM: HIJAU (AMAN), ORANYE (WASPADA), MERAH (BOTTLENECK) -->
+      <div id="bottleneckBanner" class="status-banner status-ok">
+        Status Sistem: AMAN (NORMAL) — Siklus bongkar muat tanker, trestle, dan 6 tangki timbun seimbang.
+      </div>
+    </section>
+
+    <!-- KOLOM KANAN: IDENTITAS PDF, PANEL WHAT-IF & KPI -->
+    <aside class="sidebar">
+      <!-- KARTU IDENTITAS PERUSAHAAN (PT) & NAMA SIMULATOR UNTUK CETAK PDF -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Identitas Perusahaan &amp; Simulator</h2>
+          <span class="tag-outline">Header Cetak PDF</span>
+        </div>
+        <div class="identity-grid">
+          <div class="input-field-wrap">
+            <label for="inputCompanyName">Nama Perusahaan (PT)</label>
+            <input
+              type="text"
+              id="inputCompanyName"
+              class="text-input"
+              placeholder="Contoh: PT Dumai Bulk Terminal"
+              autocomplete="organization"
+            />
+          </div>
+          <div class="input-field-wrap">
+            <label for="inputSimulatorName">Nama Simulator / Operator</label>
+            <input
+              type="text"
+              id="inputSimulatorName"
+              class="text-input"
+              placeholder="Contoh: Muhammad Amin"
+              autocomplete="name"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Parameter What-If Analysis</h2>
+          <span class="tag-orange">Kontrol Simulasi</span>
+        </div>
+
+        <!-- PILIHAN TIPE SIMULASI -->
+        <div class="mode-selector-wrap">
+          <label class="mode-label">Tipe Operasi Terminal:</label>
+          <div class="mode-toggle">
+            <button type="button" class="mode-btn active" data-mode="unloading">
+              1. Tanker &rarr; Tangki (Bongkar)
+            </button>
+            <button type="button" class="mode-btn" data-mode="loading">
+              2. Tangki &rarr; Tanker (Muat)
+            </button>
+          </div>
+        </div>
+
+        <!-- PRESET KAPASITAS REALISTIS TANGKI TIMBUN (API 650) -->
+        <div class="preset-wrap">
+          <div class="preset-top">
+            <span class="preset-title">Kapasitas 6 Tangki Timbun (API 650):</span>
+            <span class="preset-sub" id="tankSpecNote">6 &times; 5.000 t = 30.000 t</span>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-btn tank-preset" data-unit-cap="3000">
+              6 &times; 3.000 t
+            </button>
+            <button type="button" class="preset-btn tank-preset active" data-unit-cap="5000">
+              6 &times; 5.000 t
+            </button>
+            <button type="button" class="preset-btn tank-preset" data-unit-cap="8000">
+              6 &times; 8.000 t
+            </button>
+          </div>
+        </div>
+
+        <!-- PRESET KELAS KAPAL TANKER CPO REALISTIS -->
+        <div class="preset-wrap">
+          <div class="preset-top">
+            <span class="preset-title">Kelas Kapal Tanker CPO:</span>
+            <span class="preset-sub" id="shipClassNote">Handysize (~12.000 DWT)</span>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-btn ship-preset" data-cargo="5000">
+              Coastal 5.000 t
+            </button>
+            <button type="button" class="preset-btn ship-preset active" data-cargo="8000">
+              Handysize 8.000 t
+            </button>
+            <button type="button" class="preset-btn ship-preset" data-cargo="15000">
+              MR Parcel 15.000 t
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="cargoPerShip">Muatan per Tanker (C)</label>
+            <span class="val-pill"><strong id="valCargo">8.000</strong> ton</span>
+          </div>
+          <input type="range" id="cargoPerShip" min="3000" max="20000" step="500" value="8000" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="arrivalRate">Laju Kedatangan Kapal (&lambda;)</label>
+            <span class="val-pill"><strong id="valArrival">0.040</strong> kpl/jam (<span id="valArrivalDay">0.96</span>/hr)</span>
+          </div>
+          <input type="range" id="arrivalRate" min="0.01" max="0.20" step="0.005" value="0.04" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label id="lblJettyPump" for="jettyPumpRate">Kapasitas Pompa Dermaga (Q<sub>dermaga</sub>)</label>
+            <span class="val-pill"><strong id="valJettyPump">800</strong> ton/jam</span>
+          </div>
+          <input type="range" id="jettyPumpRate" min="300" max="1500" step="50" value="800" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label id="lblLandRate" for="distRate">Laju Distribusi Darat Keluar (Q<sub>darat,out</sub>)</label>
+            <span class="val-pill"><strong id="valDistRate">320</strong> ton/jam</span>
+          </div>
+          <input type="range" id="distRate" min="150" max="1200" step="25" value="320" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="setupHours">Waktu Sandar, MLA &amp; Lepas Sandar (T<sub>setup</sub>)</label>
+            <span class="val-pill"><strong id="valSetupHours">2.0</strong> jam/kapal</span>
+          </div>
+          <input type="range" id="setupHours" min="1.0" max="4.0" step="0.5" value="2.0" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Indikator Kinerja (KPI)</h2>
+          <span class="tag-outline" id="kpiTankHeaderTag">6 Tangki (30.000 Ton)</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <span class="kpi-label">Utilisasi Dermaga (&rho;)</span>
+            <span class="kpi-val" id="kpiRho">48.0%</span>
+            <span class="kpi-hint" id="kpiRhoSimHint">Empiris DES: 0.0% | Aman &lt;85%</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Waktu Tunggu (W<sub>q</sub>)</span>
+            <span class="kpi-val" id="kpiWq">5.54 jam</span>
+            <span class="kpi-hint" id="kpiWqSimHint">DES: 0.00 jam | T_s: 12.0 jam</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Antrian Kapal (L<sub>q</sub>)</span>
+            <span class="kpi-val" id="kpiLq">0.22 kapal</span>
+            <span class="kpi-hint" id="kpiShipCount">Antre: 0 kpl | Rata&sup2; DES: 0.00</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Level 6 Tangki Timbun</span>
+            <span class="kpi-val" id="kpiTankPct">50.0%</span>
+            <span class="kpi-hint" id="kpiTankTon">15.000 / 30.000 ton</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Formulasi &amp; Metodologi</h2>
+          <span class="tag-orange">M/D/1, DES &amp; Neraca Massa</span>
+        </div>
+        <div id="causalFlowBox" class="causal-flow">
+          <span>Tanker (&lambda;)</span> &rarr;
+          <span>Jetty &amp; MLA (T<sub>s</sub>, &mu;)</span> &rarr;
+          <span>Pompa (Q<sub>dermaga</sub>)</span> &rarr;
+          <span>6 Tangki (dV/dt)</span>
+        </div>
+        <ul class="formula-list">
+          <li><strong>Waktu &amp; Laju Pelayanan (&mu;):</strong> T<sub>s</sub> = T<sub>setup</sub> + (C / Q<sub>dermaga</sub>) jam; &mu; = 1 / T<sub>s</sub> (kapal/jam)</li>
+          <li><strong>Utilisasi Dermaga (&rho;):</strong> &rho; = &lambda; / &mu; = &lambda;&middot;T<sub>s</sub> (Waspada &ge; 85%, Bottleneck &ge; 100%)</li>
+          <li><strong>Analitik M/D/1 (&rho; &lt; 1):</strong> L<sub>q</sub> = &rho;&sup2; / [2(1 &minus; &rho;)], W<sub>q</sub> = L<sub>q</sub> / &lambda;, W = W<sub>q</sub> + T<sub>s</sub></li>
+          <li><strong>Simulasi DES (Poisson-FIFO):</strong> Kedatangan eksponensial &Delta;t = &minus;ln(1&minus;U)/&lambda;, rata-rata waktu L&#772;<sub>q,sim</sub> = (1/&tau;)&int;N<sub>q</sub>(t)dt</li>
+          <li id="formulaMassBalance"><strong>Neraca Massa Tertutup (API 650, 10&ndash;90%):</strong> dV/dt = +Q<sub>dermaga,efektif</sub> &minus; Q<sub>darat,out</sub></li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="scene3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
